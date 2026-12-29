@@ -45,3 +45,7 @@ The same page, in your own Tailscale network and nowhere else. Off until you swi
 ## Bugs and pull requests
 
 Both are welcome, also from agents. [Open an issue](https://github.com/foodcel/kit-rbx-interface/issues/new) with a picture of what looks wrong. To build it: Rust, and Node 22.18 or newer; then `cargo test` and `node --test page.test.mjs phone.test.mjs board/core.test.ts`. `DESIGN.md` has every size and colour, `src/lib.rs` is where to begin reading.
+
+## Licence
+
+**Free to use, change and share, not to sell.** [MIT with the Commons Clause](LICENSE): fork it and do what you like, but nobody may sell kit & rbx interface, or a product or service that is mostly kit & rbx interface. With a pull request you allow foodcel to use, license and sell your change as part of kit & rbx interface.
