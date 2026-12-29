@@ -15,9 +15,9 @@ jobs:
       - run: cargo build --release --locked
       - name: zip
         shell: pwsh
-        run: Compress-Archive target/release/kit-window.exe kit-window-$($env:GITHUB_REF_NAME.TrimStart('v'))-windows-x86_64.zip
+        run: Compress-Archive target/release/kit-window.exe kit-rbx-interface-$($env:GITHUB_REF_NAME.TrimStart('v'))-windows-x86_64.zip
       - name: publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME (Get-Item *.zip) --title "kit-window $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file RELEASE.md --verify-tag
+        run: gh release create $env:GITHUB_REF_NAME (Get-Item *.zip) --title "kit & rbx interface $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file RELEASE.md --verify-tag

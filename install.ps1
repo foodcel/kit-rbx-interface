@@ -1,14 +1,14 @@
-# Installs kit-window, or brings it up to date:  irm https://raw.githubusercontent.com/foodcel/kit-window/main/install.ps1 | iex
+# Installs kit & rbx interface, or brings it up to date:  irm https://raw.githubusercontent.com/foodcel/kit-rbx-interface/main/install.ps1 | iex
 # No admin rights, no questions. To take it away: delete kit-window.exe in %LOCALAPPDATA%\Programs\kit and the icon in the Start menu. kit itself lies in the same folder.
 & {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue' # Windows PowerShell downloads many times slower with the bar
-    $name = 'kit-window'
+    $name = 'kit-window' # the program; `kit window` starts it by this name
     $to = Join-Path $env:LOCALAPPDATA 'Programs\kit'
     $temp = Join-Path ([IO.Path]::GetTempPath()) "$name-$PID"
     New-Item -ItemType Directory -Force $to, $temp | Out-Null
     try {
-        $release = Invoke-RestMethod "https://api.github.com/repos/foodcel/$name/releases/latest"
+        $release = Invoke-RestMethod "https://api.github.com/repos/foodcel/kit-rbx-interface/releases/latest"
         $asset = $release.assets | Where-Object name -like '*-windows-x86_64.zip' | Select-Object -First 1
         if (-not $asset) { throw "$($release.tag_name) of $name has no file for Windows yet. Try again in some minutes" }
         $zip = Join-Path $temp 'it.zip'
@@ -34,12 +34,13 @@
             [Environment]::SetEnvironmentVariable('foodcel_path', $null, 'User') # tells the programs that are open
         }
         if (($env:Path -split ';') -notcontains $to) { $env:Path += ";$to" }
-        Write-Host "$name $($release.tag_name) is installed: $exe"
+        Write-Host "kit & rbx interface $($release.tag_name) is installed: $exe"
         $first = (Get-Command $name -ErrorAction SilentlyContinue).Source
         if ($first -and $first -ne $exe) { Write-Host "Careful: another $name comes first on your PATH: $first" }
-        $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'studio kit.lnk'))
+        Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) 'studio kit.lnk') -ErrorAction SilentlyContinue # its name before 1.0.1
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'kit & rbx interface.lnk'))
         $link.TargetPath = $exe
         $link.Save()
-        Write-Host 'Open it:  "studio kit" in the Start menu, or: kit window' 
+        Write-Host 'Open it:  "kit & rbx interface" in the Start menu, or: kit window' 
     } finally { Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue }
 }

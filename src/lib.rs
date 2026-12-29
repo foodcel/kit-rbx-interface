@@ -1,4 +1,4 @@
-//! studio kit's window, a program of its own: it only reads what kit's hub and rbx write down. Whatever happens to it, no job hears of it.
+//! kit & rbx interface, a program of its own: it only reads what kit's hub and rbx write down. Whatever happens to it, no job hears of it.
 #![cfg_attr(not(windows), allow(dead_code))]
 #[cfg(windows)]
 mod aloud;
@@ -48,7 +48,7 @@ pub fn open() {
         })();
         // No message box here: whoever takes pictures has nobody to click it away.
         if let Err(e) = done {
-            eprintln!("studio kit: {e}");
+            eprintln!("kit & rbx interface: {e}");
             std::process::exit(1);
         }
         return;
@@ -56,7 +56,7 @@ pub fn open() {
 
     // Half a window is worse than none: whichever thread falls, all of it goes.
     std::panic::set_hook(Box::new(|e| {
-        win::tell(&format!("studio kit has to close.\n\n{e}"));
+        win::tell(&format!("kit & rbx interface has to close.\n\n{e}"));
         std::process::abort()
     }));
     let count = std::env::args_os().any(|a| a == OsString::from("--count"));
@@ -65,7 +65,7 @@ pub fn open() {
         None => Err("Neither KIT_HOME nor LOCALAPPDATA is set.".into()),
     };
     if let Err(e) = done {
-        win::tell(&format!("studio kit could not open its window.\n\n{e}"));
+        win::tell(&format!("kit & rbx interface could not open its window.\n\n{e}"));
         std::process::exit(1);
     }
 }

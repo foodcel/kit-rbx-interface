@@ -6,10 +6,10 @@ h1 { font-size:24px; line-height:30px; margin:0; } p { margin:0; color:#a3a3a3; 
 form { display:grid; gap:12px; width:240px; } input, button { font:inherit; height:52px; border:0; border-radius:10px; box-sizing:border-box; width:100%; }
 input { font-size:28px; letter-spacing:8px; text-align:center; background:#141414; color:inherit; box-shadow:inset 0 0 0 1px #5c5c5c; } button { background:#303030; color:inherit; font-weight:600; } button:disabled { opacity:.4; }
 </style>
-<img src="/icon.png" width="64" height="64" alt="studio kit">
+<img src="/icon.png" width="64" height="64" alt="kit &amp; rbx interface">
 <h1>Enter the code</h1>
 <form><input name="code" aria-label="Code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required><button>Sign in</button></form>
-<p role="status">Six digits, shown on your PC: studio kit, This PC, iPhone.</p>
+<p role="status">Six digits, shown on your PC: kit &amp; rbx interface, This PC, iPhone.</p>
 <script>
 try { localStorage.clear(); } catch {} // a phone that was thrown out keeps nothing of the last page
 const f = document.querySelector("form"), says = document.querySelector("p"), b = document.querySelector("button");
