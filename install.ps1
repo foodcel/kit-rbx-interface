@@ -1,5 +1,5 @@
 # Installs kit-window, or brings it up to date:  irm https://raw.githubusercontent.com/foodcel/kit-window/main/install.ps1 | iex
-# No admin rights, no questions. To take it away: delete the folder, and its line in your PATH.
+# No admin rights, no questions. To take it away: delete kit-window.exe in %LOCALAPPDATA%\Programs\kit and the icon in the Start menu. kit itself lies in the same folder.
 & {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue' # Windows PowerShell downloads many times slower with the bar
@@ -18,12 +18,19 @@
         $exe = Join-Path $to "$name.exe"
         # A program that runs can not be overwritten, only renamed
         Get-ChildItem $to -Filter "$name.old-*" | Remove-Item -Force -ErrorAction SilentlyContinue
-        if (Test-Path $exe) { Rename-Item $exe "$name.old-$([DateTime]::Now.Ticks).exe" }
-        Move-Item (Join-Path $temp "$name.exe") $exe
+        $old = "$name.old-$([DateTime]::Now.Ticks).exe"
+        if (Test-Path $exe) { Rename-Item $exe $old }
+        try { Move-Item (Join-Path $temp "$name.exe") $exe }
+        catch {
+            if (Test-Path (Join-Path $to $old)) { Rename-Item (Join-Path $to $old) "$name.exe" }
+            throw
+        }
         # Through the registry: the short way would write out every %NAME% in your PATH
-        $path = [string](Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+        $key = Get-Item 'HKCU:\Environment'
+        $path = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+        $kind = if ($key.GetValueNames() -contains 'Path') { $key.GetValueKind('Path') } else { 'ExpandString' }
         if (($path -split ';') -notcontains $to) {
-            Set-ItemProperty 'HKCU:\Environment' Path ((@($path.TrimEnd(';'), $to) | Where-Object { $_ }) -join ';') -Type ExpandString
+            Set-ItemProperty 'HKCU:\Environment' Path ((@($path.TrimEnd(';'), $to) | Where-Object { $_ }) -join ';') -Type $kind
             [Environment]::SetEnvironmentVariable('foodcel_path', $null, 'User') # tells the programs that are open
         }
         if (($env:Path -split ';') -notcontains $to) { $env:Path += ";$to" }

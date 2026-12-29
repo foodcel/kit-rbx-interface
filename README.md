@@ -31,7 +31,7 @@ All pictures here show made-up example data.
 - **Pause queue.** You want the PC for yourself: no new job begins until you say so.
 - **Stop** a job, or close a test player.
 
-It only reads the files that kit and rbx write. Whatever happens to the window, no job hears of it.
+For the rest it only reads the files that kit and rbx write. If the window closes or breaks, no job hears of it.
 
 ## On your iPhone
 

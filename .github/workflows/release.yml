@@ -10,6 +10,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # what is compiled here never sees the token
       - run: cargo build --release --locked
       - name: zip
         shell: pwsh
