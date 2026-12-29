@@ -2,6 +2,7 @@
 name = "studio-kit"
 version = "1.0.1"
 edition = "2024"
+license-file = "LICENSE"
 description = "kit & rbx interface: what your agents do in Roblox, live"
 repository = "https://github.com/foodcel/kit-rbx-interface"
 
