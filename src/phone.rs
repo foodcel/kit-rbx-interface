@@ -91,7 +91,7 @@ fn start_in(
 
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|e| match e.kind() {
         ErrorKind::AddrInUse => {
-            format!("another program is in the way (port {port}): is studio kit open twice?")
+            format!("another program is in the way (port {port}): is kit & rbx interface open twice?")
         }
         _ => say(e),
     })?;

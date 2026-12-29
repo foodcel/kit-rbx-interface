@@ -1,9 +1,9 @@
 [package]
 name = "studio-kit"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
-description = "The window of kit and rbx: what your agents do in Roblox, live"
-repository = "https://github.com/foodcel/kit-window"
+description = "kit & rbx interface: what your agents do in Roblox, live"
+repository = "https://github.com/foodcel/kit-rbx-interface"
 
 [[bin]]
 name = "kit-window"

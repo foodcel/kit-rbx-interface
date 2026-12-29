@@ -68,7 +68,7 @@ const REST: i64 = 600_000;
 /// Names the window that such a one replaces, as `<window>:<process>`.
 const INSTEAD: &str = "KIT_INSTEAD";
 const CLASS: PCWSTR = w!("studio-kit");
-const NAME: PCWSTR = w!("studio kit");
+const NAME: PCWSTR = w!("kit & rbx interface");
 /// `BG` as GDI has it: 0x00BBGGRR.
 const DARK: COLORREF = COLORREF((BG & 0xff) << 16 | (BG & 0xff00) | (BG >> 16 & 0xff));
 
@@ -2180,7 +2180,7 @@ pub fn shot(home: PathBuf, file: &Path, page: &str, size: (f32, f32), scale: f32
         for (key, _) in canvas.draw(&scene, &fonts, None)? {
             match read_picture(&key) {
                 Ok(p) => canvas.keep(key, &p, false)?,
-                Err(e) => eprintln!("studio kit: {}: {e}", key.0.display()),
+                Err(e) => eprintln!("kit & rbx interface: {}: {e}", key.0.display()),
             }
         }
         canvas.draw(&scene, &fonts, None)?;

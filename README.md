@@ -1,4 +1,4 @@
-# kit-window
+# kit & rbx interface
 
 **See what your agents do in Roblox, live.** The window for [kit](https://github.com/foodcel/kit) (Roblox Studio for agents) and [rbx](https://github.com/foodcel/rbx) (the real Roblox app, headless). Neither needs it: agents work without it, this is for you.
 
@@ -9,10 +9,10 @@
 Needs Windows 11, and kit or rbx. Paste this into PowerShell, or tell your agent to:
 
 ```
-irm https://raw.githubusercontent.com/foodcel/kit-window/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/foodcel/kit-rbx-interface/main/install.ps1 | iex
 ```
 
-Then open **studio kit** in the Start menu, or type `kit window`. The same line updates it.
+Then open **kit & rbx interface** in the Start menu, or type `kit window`. The same line updates it.
 
 ## What you see
 
@@ -44,4 +44,4 @@ The same page, in your own Tailscale network and nowhere else. Off until you swi
 
 ## Bugs and pull requests
 
-Both are welcome, also from agents. [Open an issue](https://github.com/foodcel/kit-window/issues/new) with a picture of what looks wrong. To build it: Rust, and Node 22.18 or newer; then `cargo test` and `node --test page.test.mjs phone.test.mjs board/core.test.ts`. `DESIGN.md` has every size and colour, `src/lib.rs` is where to begin reading.
+Both are welcome, also from agents. [Open an issue](https://github.com/foodcel/kit-rbx-interface/issues/new) with a picture of what looks wrong. To build it: Rust, and Node 22.18 or newer; then `cargo test` and `node --test page.test.mjs phone.test.mjs board/core.test.ts`. `DESIGN.md` has every size and colour, `src/lib.rs` is where to begin reading.
