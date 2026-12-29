@@ -1,0 +1,32 @@
+{
+  "name": "bb-plugin-kit",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --test core.test.ts"
+  },
+  "engines": {
+    "bb": ">=156.0",
+    "bbPluginSdk": ">=0.6.51"
+  },
+  "bb": {
+    "name": "Studio",
+    "description": "The board of kit: which chat does what in Roblox Studio, what is done and shipped, memory and processor live, errors, and what needs you.",
+    "branding": {
+      "icon": "Layers"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.49",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.7.0"
+  }
+}

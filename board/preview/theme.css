@@ -1,0 +1,24 @@
+/* A stand-in for Cloudroom's theme: near its light and dark greys, not its exact values. Judge layout and wording by
+   the pictures; a colour's exact contrast only in the app. */
+@custom-variant dark (&:is(.dark *));
+:root {
+  --background: #ffffff; --foreground: #1c1c1e; --muted: #f0f0f1; --muted-foreground: #68686e; --subtle-foreground: #737378;
+  --border: #e4e4e7; --input: #d6d6da; --ring: #4f8ff7; --popover: #ffffff; --popover-foreground: #1c1c1e; --composer: #ffffff;
+  --primary: #2f6fe0; --primary-foreground: #ffffff; --primary-text: #2160c9; --timeline-accent: #5f83b8;
+  --state-hover: #0000000d; --state-active: #00000017; --warning: #b45309; --warning-text: #b45309; --destructive: #dc2626; --destructive-text: #c81e1e; --success: #15803d;
+}
+.dark {
+  --background: #181819; --foreground: #ededee; --muted: #262628; --muted-foreground: #a0a0a6; --subtle-foreground: #929298;
+  --border: #303033; --input: #3b3b3f; --popover: #222224; --popover-foreground: #ededee; --composer: #202022;
+  --primary: #4f8ff7; --primary-text: #7fb0ff; --timeline-accent: #7f9cc4;
+  --state-hover: #ffffff12; --state-active: #ffffff1f; --warning: #f59e0b; --warning-text: #f59e0b; --destructive: #ef4444; --destructive-text: #f87171; --success: #4ade80;
+}
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground); --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground); --color-composer: var(--composer);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-primary-text: var(--primary-text);
+  --color-state-hover: var(--state-hover); --color-state-active: var(--state-active); --color-destructive: var(--destructive); --color-success: var(--success);
+}
+* { border-color: var(--border); }
+body { margin: 0; background: var(--background); color: var(--foreground); font-family: "Inter", "Liberation Sans", Arial, sans-serif; }

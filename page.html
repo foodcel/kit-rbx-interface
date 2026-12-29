@@ -1,0 +1,326 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>studio kit</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'">
+<style>
+/* Every number here stands in swarm/design.md too. Greys without a tint; blue only for the Studios' share and progress; orange only where the owner is needed.
+   Three sizes of type (24/32, 14/20, 12/16), steps of 4 px. Text begins 24 px from the edge; the plate of a row reaches 12 px further out. */
+:root { --well:#141414; --bg:#1a1a1a; --card:#222222; --up:#303030; --on:#404040; --rest:#5c5c5c; --soft:#a3a3a3; --ink:#ededed; --kit:#86b0c2; --need:#ff8a2a; --sea:#16303c; --edge:24px; --above:env(safe-area-inset-top,0px); --below:env(safe-area-inset-bottom,0px); --out:cubic-bezier(.2,.8,.2,1);
+  color-scheme:dark; background:var(--bg); color:var(--ink); font:14px/20px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; user-select:none; -webkit-user-select:none; -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; touch-action:manipulation; overscroll-behavior:none; cursor:default; }
+* { box-sizing:border-box; margin:0; }
+body { height:100dvh; padding:0 env(safe-area-inset-right,0px) var(--below) env(safe-area-inset-left,0px); display:flex; flex-direction:column; overflow:hidden; } /* an iPhone on its side keeps clear of its camera */
+h1, h2 { font:600 24px/32px "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; }
+b { font-weight:600; }
+.row { display:flex; align-items:center; gap:12px; }
+.tight { gap:8px; min-width:0; }
+svg { flex:none; }
+.grow { flex:1; min-width:0; }
+.cut { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.soft { color:var(--soft); }
+.num { font-variant-numeric:tabular-nums; }
+.cap { font-size:12px; line-height:16px; color:var(--soft); }
+.copy { user-select:text; -webkit-user-select:text; cursor:text; }
+.none { padding:8px 0; color:var(--soft); }
+.page:not(.pc) .none { padding:8px 12px; }
+.dot { width:8px; height:8px; border-radius:50%; background:var(--need); flex:none; }
+button, select { font:inherit; color:var(--ink); background:var(--up); border:0; border-radius:6px; height:32px; padding:0 16px; flex:none; transition:transform .1s; }
+select { appearance:none; padding:0 32px 0 12px; background:var(--up) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='%23a3a3a3' stroke-width='1.4'%3E%3Cpath d='M1 3L5 7L9 3'/%3E%3C/svg%3E") right 12px center no-repeat; }
+button:active { transform:scale(.97); }
+button:disabled { opacity:.4; pointer-events:none; }
+/* What cannot be taken back has only an edge: the safe button leads. */
+.edge { background:none; box-shadow:inset 0 0 0 1px var(--up); }
+.edge:active { background:var(--up); }
+.yes { background:var(--need); color:#1d0f02; font-weight:600; }
+.bare { background:none; width:32px; padding:0; color:var(--soft); display:grid; place-items:center; }
+:focus-visible { outline:2px solid var(--ink); outline-offset:-2px; }
+.yes:focus-visible { outline-offset:2px; }
+.box:focus, .pane:focus { outline:none; }
+.town :focus:not(:focus-visible) { outline:none; } /* the browser rings a drawing after a mouse click too */
+.town :focus-visible { outline-width:calc(2 * var(--px)); outline-offset:0; } /* 2 px at any size of the town */
+.seg { display:flex; background:var(--up); border-radius:6px; padding:2px; isolation:isolate; }
+.seg button { height:28px; padding:0 14px; color:var(--soft); background:none; position:relative; }
+.seg .on { color:var(--ink); }
+.seg .on::after { content:""; position:absolute; inset:0; z-index:-1; border-radius:4px; background:var(--on); transform-origin:left; }
+
+/* The window: a line of tabs, the page, the open job beside it, and below what needs the owner. */
+header { height:48px; flex:none; display:flex; align-items:center; gap:12px; padding:0 24px 0 12px; }
+nav { display:flex; gap:8px; flex:1; }
+.tab { height:48px; padding:0 12px; border-radius:0; background:none; color:var(--soft); position:relative; }
+.tab:active { transform:none; }
+.tab.on { color:var(--ink); }
+.tab.on::after { content:""; position:absolute; left:12px; right:12px; bottom:4px; height:2px; background:var(--ink); transform-origin:left; }
+.pause { min-width:112px; padding:0 12px; }
+main { flex:1; min-height:0; display:flex; position:relative; }
+.view { flex:1; min-width:0; display:flex; flex-direction:column; position:relative; container-type:inline-size; }
+.head { display:flex; align-items:center; gap:12px; min-height:32px; flex:none; margin:16px var(--edge); position:relative; z-index:2; }
+.sum { display:flex; align-items:baseline; gap:0 12px; flex:1; min-width:0; }
+.sum h1 { flex:none; max-width:100%; }
+.page { flex:1; min-height:0; padding:0 calc(var(--edge) - 12px) 24px; overflow:hidden auto; scroll-behavior:smooth; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--on) transparent; }
+footer { height:56px; flex:none; padding:0 24px; background:var(--card); }
+.need > .soft { margin-left:12px; }
+/* A page that is scrolled has an edge above it (page.js says when). */
+.page.down::before { content:""; display:block; position:sticky; top:0; z-index:1; height:1px; margin:0 12px -1px; background:var(--up); }
+
+/* One plate for all that can be opened: a row, a tile, the line of who waits, a step. */
+.job, .tile, .waits, .step { border-radius:8px; }
+[aria-current=true], .step.now { background:var(--up); }
+.job { display:grid; grid-template-columns:minmax(0,5.25fr) minmax(0,7.75fr) minmax(0,200px) 72px; column-gap:16px; align-items:center; height:36px; padding:0 12px; }
+.job > :last-child { text-align:right; }
+.group > h2 { font:600 14px/20px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; padding:8px 12px 0; }
+.group:first-child > h2 { padding-top:0; }
+/* One piece for each step. The mask cuts the gaps, so that the filling can glide under them. */
+.bar { height:4px; background:var(--up); overflow:hidden; flex:none; --m:linear-gradient(90deg, #000 calc(100% - 2px), #0000 0) 0 0 / calc((100% + 2px) / var(--n, 1)) 100%; -webkit-mask:var(--m); mask:var(--m); position:relative; }
+.bar i { position:absolute; inset:0; background:var(--kit); transform-origin:left; transition:transform .22s var(--out); }
+[aria-current=true] .bar { background:var(--on); }
+/* The name first, then what it does. Only what fails is as loud. */
+.does { min-width:0; color:var(--soft); }
+.loud { color:var(--ink); }
+.job .game, .job .who { display:none; color:var(--soft); }
+.does > :not(.who, .bar, .game) { flex:1; min-width:0; }
+.does .bar { width:min(35%, 140px); }
+.tile[data-gone] .bar { visibility:hidden; }
+.end > svg { transition:transform .22s var(--out); }
+/* Who waits: the last row of the page, its words where the titles begin. */
+.waits { display:flex; align-items:center; gap:8px; width:100%; height:36px; margin-top:8px; padding:0 12px; background:none; color:var(--soft); text-align:left; }
+.waits:active { transform:none; }
+
+/* A picture: the newest lies on the one before it and fades in over it. Without one the field is dark. */
+.pic { aspect-ratio:16/9; width:100%; flex:none; position:relative; overflow:hidden; border-radius:8px; background:var(--up); display:grid; place-items:center; }
+.pic > i { position:absolute; inset:0; background:center/cover; }
+.pic > .new { transition:opacity .22s; }
+.why { align-self:end; justify-self:start; margin:0 16px 12px; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.old { position:absolute; inset:0; }
+.link { height:auto; padding:4px 8px; margin:-4px -8px; background:none; color:inherit; font:inherit; } .link > svg { margin-left:8px; }
+.flag { position:absolute; left:var(--at, 6px); bottom:var(--at, 6px); max-width:calc(100% - 12px); padding:2px 6px; border-radius:4px; background:#1a1a1ae6; font-size:12px; line-height:16px; }
+.wall { display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); }
+.tile { padding:8px 12px; min-width:0; display:flex; flex-direction:column; }
+.tile > .bar { margin:4px 0; }
+.words { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:12px; }
+.words > b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.words > .num { padding-top:2px; }
+.words > .what { grid-column:1 / -1; gap:4px; }
+.what > .whose { flex:none; max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.what > .says { min-width:0; }
+.whose > i { font-style:normal; }
+.tile .loud { color:var(--ink); }
+.wall .pic { background:var(--card); }
+[data-free] { color:var(--soft); }
+[data-free] .bar { visibility:hidden; }
+
+/* The open job. Its picture goes from edge to edge; the button to close lies on it. */
+.pane { width:360px; flex:none; background:var(--card); display:flex; flex-direction:column; position:relative; z-index:3; }
+.shut { position:absolute; top:16px; right:16px; z-index:1; }
+.shut:has(+ .in > .pic:first-child) { background:#1a1a1ae6; color:var(--ink); border:1px solid var(--up); }
+.in { flex:1; min-height:0; overflow:hidden auto; scrollbar-width:none; padding-bottom:24px; }
+.top { padding-bottom:12px; }
+.top + .in { container-type:inline-size; } /* its rows are those of a narrow page */
+.in > .job, .in > .label, .in > .none { padding:0 24px; }
+.in > .label:first-child { margin-top:0; }
+.in > h2 { font:600 14px/20px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; padding:16px 24px 4px; }
+.in > h2 > .soft { font-weight:400; }
+.in > .pic { border-radius:0; max-height:25dvh; } /* a low window keeps its room for the words */
+.in > .pic:not(:first-child) { margin-top:16px; }
+.about { padding:0 24px; }
+.about > h2 { margin-top:16px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; }
+.about:first-child > h2 { padding-right:32px; }
+.label { margin:16px 0 8px; }
+.step { height:28px; padding:0 12px; margin:0 -12px; gap:8px; }
+.step > i { width:10px; flex:none; }
+.well { background:var(--well); border-radius:8px; padding:8px 12px; margin-top:16px; }
+.label + .well { margin-top:0; }
+.fact { display:grid; grid-template-columns:112px minmax(0,1fr); padding:2px 0; overflow-wrap:anywhere; }
+.out { font:12px/16px "Cascadia Mono",Consolas,ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:176px; overflow:auto; scrollbar-width:thin; }
+/* "Stop now" stands above, and "Keep running" where "Stop this job" was: a double click stops nothing. */
+.foot { padding:12px 24px 16px; display:grid; gap:8px; }
+
+/* The question. First what kit itself knows, then the facts and what the agent says. Its height is known when it opens: the tests have room for three lines, the pictures their frames, a refusal the place beside the buttons. */
+.shade { position:fixed; inset:0; background:#0009; z-index:5; display:grid; place-items:center; transition:opacity .14s; }
+.box { width:496px; max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); overflow:auto; background:var(--card); border-radius:8px; padding:0 24px; display:flex; flex-direction:column; position:relative; }
+.box > * { flex:none; }
+.box > h2 { margin-top:16px; padding-right:32px; }
+.box .fact:first-child > .copy { font-weight:600; }
+.tests { height:60px; margin-top:16px; overflow:hidden; }
+.tests .row { align-items:start; }
+.tests svg { margin-top:5px; }
+.tests:has(svg) > .soft { padding-left:18px; }
+/* What still fails, by name: a click shows all of it. */
+.fails { display:block; width:calc(100% + 24px); height:auto; margin:-6px -12px; padding:6px 12px; border-radius:8px; background:none; text-align:left; font-weight:400; }
+.fails > .soft { display:block; padding-left:18px; }
+.fails svg:last-child { color:var(--soft); margin-left:2px; }
+.two-lines { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.shots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:12px; }
+.shots .pic { aspect-ratio:9/5; margin-bottom:4px; --at:4px; } /* 144 x 80 */
+.shots .two-lines { font-size:12px; line-height:16px; }
+.act { position:sticky; bottom:0; background:var(--card); justify-content:flex-end; gap:8px; margin-top:auto; padding:24px 0; }
+.act > [data-do=yes] { min-width:136px; } /* "Publish anyway" moves nothing */
+
+/* This PC: filled cards. */
+.pc { padding:0 var(--edge) 24px; display:flex; flex-direction:column; gap:12px; }
+.card { flex:none; min-width:0; background:var(--card); border-radius:8px; padding:16px; }
+.card > .row:not(.time) { margin-bottom:16px; }
+.keys { gap:8px 24px; flex-wrap:wrap; }
+.keys i { width:8px; height:8px; flex:none; }
+.graph { display:block; width:100%; overflow:visible; }
+.graph .line, .graph rect { shape-rendering:crispEdges; }
+/* What the pointer is on is said above the graph, at once, in the place of the key. */
+.at text { opacity:0; }
+.at.on text { opacity:1; }
+.at.on rect { fill:#ffffff1f; }
+.row:has(+ .graph .at.on) > * { opacity:0; }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; }
+.time { height:32px; }
+.time > .cut { width:112px; }
+.time > .bar { flex:1; }
+.time > .num { width:88px; text-align:right; }
+.town { position:absolute; inset:0; width:100%; height:100%; transform-origin:0 0; overflow:visible; }
+svg text { font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; fill:var(--soft); }
+.graph text { font-size:12px; }
+.sea { background:var(--sea); --soft:#a9bdc6; }
+.sea .pane { --soft:#a3a3a3; }
+.fox { transform-box:fill-box; transform-origin:50% 100%; }
+.hit { fill:none; stroke:transparent; stroke-width:24px; stroke-linecap:round; vector-effect:non-scaling-stroke; pointer-events:stroke; } /* 24 px at any size */
+
+/* Only a mouse points: a finger would leave its mark behind. */
+@media (hover:hover) {
+  button:hover, select:hover { background-color:var(--on); }
+  .yes:hover { background:#ff9c4a; }
+  .bare:hover, .seg button:hover, .tab:hover { color:var(--ink); }
+  .seg button:hover, .tab:hover { background:none; }
+  :is(.job, .tile, .waits)[data-do]:not([aria-current=true]):hover { background:var(--card); }
+  .isle:hover text:first-of-type { text-decoration:underline; }
+  .fox:hover { transform:scale(1.25); }
+  .at:hover text { opacity:1; }
+  .at:hover rect { fill:#ffffff1f; }
+  .row:has(+ .graph .at:hover) > :not(b) { opacity:0; }
+}
+@media (hover:none) { [data-do], .at, .page { cursor:pointer; } } /* an iPhone sends no click for what does not look clickable */
+:is(.job, .tile, .waits)[data-do]:not([aria-current=true]):active { background:var(--up); }
+
+/* Movement, only transform and opacity: what comes fades in at its place, what goes fades out, what gets another place glides there (glide() in page.js). Times and the question's own words never move. */
+.page, .graph, .need { transition:opacity .14s; }
+.in { transition:transform .22s var(--out); } /* the pane itself stands at once, full and opaque */
+.on .job, .on .tile, .fox, footer { transition:transform .22s var(--out), opacity .22s; }
+@starting-style {
+  .page, .graph, .need { opacity:.3; } /* never an empty frame between two screens */
+  .shade, .pic > .new { opacity:0; }
+  .in { transform:translateX(24px); }
+  .on .job, .on .tile { opacity:0; transform:translateY(8px); }
+  .fox { opacity:0; transform:translateY(-8px); }
+  .end > svg { transform:scale(.3); }
+  footer { opacity:0; transform:translateY(12px); }
+}
+.group[data-gone], .group:not([data-gone]) > .job[data-gone], .tile[data-gone] { animation:fade .2s 2.3s ease-in forwards; }
+@keyframes fade { to { opacity:0; } }
+.moved, .moved * { transition:none !important; } /* put elsewhere, not new: move() */
+.left, .left * { transition:none !important; animation:none !important; } /* a picture of what goes: leave() moves it as a whole */
+
+/* Narrow: every row has two lines, what it is called and when, and below what it does and its bar, or how it ended and its game. The open job lies over the page. */
+@container (max-width:640px) {
+  .head { flex-wrap:wrap; }
+  .sum { flex:1 1 280px; }
+  .job { grid-template-columns:minmax(0,1fr) auto; column-gap:12px; height:52px; align-content:center; }
+  .job > .does { grid-area:2 / 1 / 3 / 3; }
+  .job > .whose { display:none; }
+  .job > :last-child { grid-area:1 / 2; }
+  .job .game, .job .who { display:block; }
+  .job .who { flex:none; margin-right:-8px; }
+  .loud > .who { margin-right:0; }
+  .job .game:not(:first-child) { max-width:40%; }
+  .does .bar { width:64px; }
+}
+@media (max-width:799px) { .pane { position:absolute; right:0; top:0; bottom:0; border-left:1px solid var(--up); } }
+
+/* The phone, and any window as narrow: tabs below, 44 px for a finger, the open job and the question are sheets from below. */
+@media (max-width:560px) {
+  :root { --edge:16px; font-size:16px; line-height:22px; }
+  body { padding:var(--above) 0 calc(50px + var(--below)); }
+  .cap { font-size:13px; line-height:18px; }
+  button, select { height:36px; border-radius:8px; }
+  button { position:relative; }
+  button::before { content:""; position:absolute; inset:-4px 0; } /* the finger's 44 */
+  .bare { width:44px; height:44px; }
+  header { position:absolute; top:var(--above); right:0; padding:8px 16px; height:52px; z-index:3; }
+  nav { position:fixed; left:0; right:0; bottom:0; gap:0; padding-bottom:var(--below); background:var(--bg); border-top:1px solid var(--up); }
+  .tab { flex:1; height:49px; padding:5px 0 0; display:grid; justify-items:center; align-content:start; gap:1px; font-size:11px; line-height:14px; border-radius:0; }
+  .tab.on::after { content:none; }
+  /* All of a view scrolls but its title, as in Apple's own apps: the soft line and the switches make room for the rows. */
+  .view { flex-flow:row wrap; align-content:flex-start; overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none; }
+  .head, .sum { display:contents; }
+  .sum > h1 { position:sticky; top:0; z-index:2; flex:1 0 100%; padding:8px 16px; line-height:36px; background:var(--bg); }
+  body:has(.pause) .sum > h1 { padding-right:140px; }
+  .view.down > .head h1 { box-shadow:0 1px 0 var(--up); }
+  .sum > .soft { flex:1 0 100%; margin:-8px 0 12px; position:relative; z-index:2; padding:0 16px; font-size:14px; line-height:20px; white-space:normal; } /* nothing of it is cut: a long one takes a second line */
+  .head > select, .head > .seg { flex:1; margin:0 16px 12px; }
+  .head > select { margin-right:0; }
+  .head > select + .seg { margin-left:12px; }
+  .page { flex:1 0 100%; min-width:0; overflow:visible; }
+  .seg { border-radius:8px; }
+  .seg button { height:32px; padding:0 12px; flex:1; font-size:14px; white-space:nowrap; }
+  .seg button::before { inset:-6px 0; }
+  .seg .on::after { border-radius:6px; }
+  /* 44 px for each arrow, 8 between all that can be touched. The number lies over the arrows' empty inner halves and takes no touch, or the text would have no room. */
+  footer { height:64px; padding:0 16px; gap:8px; }
+  footer .tight { gap:0; font-size:13px; margin-left:-8px; }
+  footer .bare { justify-items:start; padding:0 10px; }
+  .count + .bare { justify-items:end; }
+  .count { min-width:38px; margin:0 -15px; text-align:center; pointer-events:none; white-space:nowrap; z-index:1; }
+  footer .yes { padding:0 10px; min-width:76px; } /* "Look" as wide as "Review", or none: the arrows stay under the finger */
+  footer .tight:last-child { margin-right:84px; }
+  .need { font-size:14px; line-height:20px; }
+  .need > * { display:block; overflow:hidden; text-overflow:ellipsis; }
+  .need > .soft { margin:0; }
+
+  .job { height:56px; }
+  .job > :last-child, .does { font-size:14px; line-height:20px; }
+  .group > h2, .in > h2 { font-size:16px; line-height:22px; padding-top:16px; }
+  .in > h2 { padding-left:16px; padding-right:16px; }
+  .waits { height:44px; font-size:14px; }
+
+  .page:has(.wall) { padding-left:10px; padding-right:10px; }
+  .wall + .waits { width:calc(100% + 12px); margin-left:-6px; margin-right:-6px; }
+  /* A title is whole, on two lines if it must. All tiles are as tall as the tallest; what one has to spare is empty below its words. */
+  .tile { padding:8px 6px; }
+  .words { font-size:14px; line-height:20px; }
+  .words > .cap { font-size:13px; line-height:20px; }
+  .words > b { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
+  .words > .num { padding-top:0; }
+  /* Half as wide as in the window: whose it is and what it does have a line each. */
+  .words > .what { display:block; }
+  .what > .whose { display:block; max-width:none; }
+  .whose > i { display:none; }
+  .shots .flag { padding:2px 6px; font-size:11px; line-height:14px; }
+
+  .keys > .tight { font-size:14px; line-height:20px; }
+
+  /* A sheet is as tall as what it says, stands on the lower edge and follows the finger down (page.js). */
+  .shade { place-items:end stretch; transition:background-color .22s; }
+  .sheet { position:relative; width:auto; max-width:none; max-height:calc(100dvh - var(--above) - 8px); border:0; border-radius:12px 12px 0 0; box-shadow:0 300px 0 var(--card); overscroll-behavior:contain; transition:transform .22s var(--out); }
+  .sheet::before { content:""; position:absolute; top:6px; left:calc(50% - 18px); width:36px; height:5px; border-radius:3px; background:#ffffff59; z-index:1; }
+  .sheet:has(.in > .pic:first-child)::before { background:#fffffff0; box-shadow:0 0 0 1px #0006; } /* also on a bright sky */
+  .pane .in { flex:0 1 auto; border-radius:12px 12px 0 0; overscroll-behavior:contain; }
+  .shut, .shut:has(+ .in > .pic:first-child) { top:16px; right:16px; width:32px; height:32px; border:0; border-radius:50%; background:var(--up); color:var(--ink); }
+  .shut::before { inset:-8px; }
+  .in:last-child { margin-bottom:var(--below); padding-bottom:16px; background:linear-gradient(var(--card) 0 0) bottom/100% 1px no-repeat local, linear-gradient(var(--up) 0 0) bottom/100% 1px no-repeat scroll; } /* it ends above the iPhone's own bar, at a line while there is more below */
+  .about, .in > .job, .in > .label, .in > .none { padding:0 16px; }
+  .about.top { padding:0 16px 12px; }
+  .about > h2, .box > h2 { font-size:22px; line-height:28px; margin-top:20px; }
+  .pic + .about > h2 { margin-top:16px; }
+  .about:first-child > h2, .top > h2, .box > h2 { padding-right:44px; }
+  .about > .soft, .box > .soft, .well, .tests { font-size:14px; line-height:20px; }
+  .step { height:32px; }
+  .tests { height:auto; }
+  .out { font-size:12px; line-height:17px; max-height:200px; }
+  .foot { padding:12px 16px calc(12px + var(--below)); }
+  .foot button, .act button { height:48px; border-radius:10px; }
+  .foot > div { text-align:center; font-size:14px; line-height:20px; }
+  .box { padding:0 16px; }
+  .act { padding:20px 0 calc(12px + var(--below)); flex-wrap:wrap; }
+  .act > .cap { flex:1 0 100%; }
+  .act > button { flex:1; }
+  @starting-style { .in { transform:none; } .shade { opacity:1; background-color:#0000; } .sheet { transform:translateY(100%); } }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
+}
+</style>
+<body></body>
+<script type="module">/*page*/</script></html>
