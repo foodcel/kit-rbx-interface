@@ -860,6 +860,8 @@ struct App {
     wanted: Vec<Wanted>,
     /// Who is filmed, by its program.
     films: HashMap<u32, Film>,
+    /// When `rbx` was last told whom he looks at.
+    told_rbx: i64,
     bad: HashSet<Wanted>,
     /// For the screen reader: the spots' numbers, the next one, and what it was told.
     ids: Vec<(i32, Hit, Role)>,
@@ -1103,7 +1105,7 @@ impl App {
             Op::Picture { film, at, r, whole, path, .. }
                 if *film > 0 && (now - at < FRESH || path.as_os_str().is_empty()) =>
             {
-                Some((*film, (r.w * scale) as u32, *whole, path.as_os_str().is_empty()))
+                Some((*film, (r.w * scale) as u32, *whole))
             }
             _ => None,
         };
@@ -1114,7 +1116,8 @@ impl App {
         let is_on = |pid: &u32| all.iter().any(|f| f.0 == *pid);
         self.films.iter().filter(|f| !is_on(f.0)).for_each(|f| f.1.stop());
         self.films.retain(|pid, f| is_on(pid) || !f.over());
-        for (pid, wide, _, game) in all {
+        for (pid, wide, _) in all {
+            let game = self.ui.is_game(pid);
             if self.films.get(&pid).is_none_or(Film::over) {
                 let hwnd = self.hwnd.0 as isize;
                 let told = move || unsafe {
@@ -1124,6 +1127,10 @@ impl App {
                 self.films.insert(pid, Film::new(pid, game, told));
             }
             self.films[&pid].want(wide, if big { 30 } else { 15 });
+            if big && !game && now - self.told_rbx >= 1000 {
+                self.told_rbx = now;
+                data::watches(&self.player, pid);
+            }
         }
     }
     /// Tells the view which of them give pictures.
@@ -2085,6 +2092,7 @@ fn stand(home: PathBuf, count: bool) -> Result<()> {
             busy: HashSet::new(),
             wanted: Vec::new(),
             films: HashMap::new(),
+            told_rbx: 0,
             bad: HashSet::new(),
             ids: Vec::new(),
             next: 0,

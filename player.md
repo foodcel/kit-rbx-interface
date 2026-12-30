@@ -12,8 +12,10 @@ players are open.
 - A picture that a job takes lies in `jobs/<n>/`, as with kit. The newest one is what the tab shows.
   `rbx` writes a new one every 2 seconds, `a.jpg` and `b.jpg` in turns: the window lays the newest over the one before.
 - While someone looks, the window films the player itself (`film.rs`): on a desktop `live-…` it looks for the window of class `WINDOWSCLIENT`
-  whose program is `pid`, and only while `state` is `plays`. `still`: true while a job measures: then nobody looks. An `rbx` without that
-  field takes no pictures meanwhile, so the film ends when the newest one is 6 s old.
+  whose program is `pid`, from its first picture on, also while `state` is `starts`: a game without the agent's helper, as a public one, never gets further. `still`: true while a job measures: then nobody looks. An `rbx` without that
+  field takes no pictures meanwhile, so the film ends when the newest one is 6 s old. Who `plays` with `still` false is filmed without any picture, too.
+- `watch`: the one file that the window writes besides `pause`: the `pid` of the player that fills the whole window, new each second. `rbx` slows
+  a player down between two jobs, to about 3 pictures a second; not this one, as long as the file is younger than 3 s.
 - The tab Now shows the same players under "Roblox Player", below kit's own jobs. Below them, under "PC games", the games from a shop that
   agents have open: no tool writes those down, the window finds them itself (`hidden` in film.rs). One beside the edge of the screen it films.
   One on a desktop of its own it cannot: there the picture comes from whoever opened it, `%LOCALAPPDATA%\kit-games\<number of the

@@ -107,7 +107,7 @@ pub struct Picture {
     pub film: u32,
 }
 impl Picture {
-    /// There is no file, only the film: a game that can be filmed.
+    /// There is no file, only the film.
     pub fn no_file(&self) -> bool {
         self.path.as_os_str().is_empty()
     }
@@ -1165,6 +1165,7 @@ impl Reader {
                     let run = Run { chat: job.chat.clone(), game: job.game.clone(), ..run.clone() };
                     let mut job = job.clone();
                     job.pictures.iter_mut().for_each(|p| p.film = 0);
+                    job.pictures.retain(|p| !p.no_file());
                     ended.push(Ended { job, at: now, run });
                 }
             }
@@ -1356,9 +1357,15 @@ impl Reader {
         let before = self.day.jobs.get(&call.key).and_then(|p| p.run.picture.clone());
         let mut own = own_pictures(&self.dir(id));
         own.drain(..own.len().saturating_sub(2));
-        // Only while it plays: a client that starts may still show a sign-in. And never while its job measures frames: a look costs it some.
-        if self.player && s["state"] == "plays" && s["still"] != true {
-            own.iter_mut().for_each(|p| p.film = time(&s["pid"]) as u32);
+        // From its first picture on, not only once it "plays": that is said when the agent's helper answers, and in a public game there is none.
+        // Never while its job measures frames: a look costs it some.
+        if self.player && s["still"] != true {
+            let film = time(&s["pid"]) as u32;
+            own.iter_mut().for_each(|p| p.film = film);
+            // `rbx` does not always get a picture made: who plays is filmed without one.
+            if own.is_empty() && s["state"] == "plays" && s["still"] == false {
+                own.push(Picture { at: time(&s["since"]), film, ..Default::default() });
+            }
         }
         let before = before.filter(|p| p.path.exists()).map(|p| Picture { before: true, ..p });
         Job {
@@ -1752,6 +1759,11 @@ fn write_answer(dir: &Path, yes: bool, file: &str) -> Result<(), String> {
     });
     let _ = fs::remove_file(&part);
     done
+}
+
+/// Tells `rbx` whom the owner looks at just now: that one is not slowed down between two jobs. Nobody else reads it, so a write that fails is none.
+pub fn watches(player: &Path, pid: u32) {
+    let _ = fs::write(player.join("watch"), pid.to_string());
 }
 
 pub fn pause(home: &Path, on: bool) -> Result<(), String> {
@@ -2871,7 +2883,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_client_that_plays_and_does_not_measure_is_filmed() {
+    fn a_client_is_filmed_from_its_first_picture_on_but_not_while_it_measures() {
         let h = Home::new();
         h.asks(3, 5, "f");
         fs::write(h.0.join("jobs/3/a.jpg"), [0xff, 0xd8, 0xff]).unwrap();
@@ -2886,8 +2898,23 @@ mod tests {
         assert_eq!(film(json!({ "state": "plays" }), true), 41);
         assert_eq!(film(json!({ "state": "plays", "still": false }), true), 41);
         assert_eq!(film(json!({ "state": "plays", "still": true }), true), 0);
-        assert_eq!(film(json!({ "state": "starts" }), true), 0, "it may show a sign-in");
+        assert_eq!(film(json!({ "state": "starts" }), true), 41, "a public game never says plays");
+        assert_eq!(film(json!({ "state": "starts", "still": true }), true), 0);
         assert_eq!(film(json!({ "state": "plays" }), false), 0, "a Studio has no window");
+        // Without a file only who plays, and where `rbx` says that nothing is measured.
+        fs::remove_file(h.0.join("jobs/3/a.jpg")).unwrap();
+        for (state, still, there) in [
+            ("plays", json!(false), 1),
+            ("starts", json!(false), 0),
+            ("plays", json!(true), 0),
+            ("plays", json!(null), 0),
+        ] {
+            let s = json!({ "pid": 41, "job": 3, "since": NOW, "state": state, "still": still });
+            h.now(NOW, json!([s]), json!([]));
+            let all = h.reader().player(h.0.clone()).read(NOW, 0, None).running[0].pictures.clone();
+            assert_eq!(all.len(), there, "{state} {still}");
+            assert!(all.iter().all(|p| p.no_file() && p.film == 41));
+        }
     }
 
     #[test]
