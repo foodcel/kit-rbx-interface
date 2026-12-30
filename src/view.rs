@@ -1268,6 +1268,11 @@ pub struct Ui {
 }
 
 impl Ui {
+    /// Is it a game from a shop, and no Roblox Player?
+    pub fn is_game(&self, pid: u32) -> bool {
+        let mut games = self.both.running.iter().filter(|j| is_game(j.id));
+        games.any(|j| j.pictures.iter().any(|p| p.film == pid))
+    }
     // ---- What comes in
 
     pub fn take(&mut self, mut data: Data, now: i64) {
@@ -5120,6 +5125,7 @@ mod tests {
         ui.take(Data { others: vec![g.clone()], ..players(1, false) }, T);
         ui.press(&Hit::Big(g.id), T);
         assert_eq!(film(&ui.scene(SIZE, T, &Wide)), Some(77));
+        assert!(ui.is_game(77) && !ui.is_game(9));
         ui.take(players(1, false), T);
         assert!(big(&ui.scene(SIZE, T, &Wide)).is_none());
 
