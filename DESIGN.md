@@ -141,7 +141,7 @@ The parts of Now, out of the other folder (`player.md`). It opens as Wall; each 
 
 - A Roblox player is seen as it moves from its first picture on, wherever its picture is: tile, open job, big picture. Label "Live" (big: behind the title). At most 15 pictures a second, big 30, for a look costs the player something, too. Under a big picture the tiles rest.
 - Only while it can be seen: 3 s after the window is covered, minimised, closed or on another page it ends by itself.
-- Never while it starts (a sign-in could be seen) and never while its job measures frames. Then, and when a player hangs, the picture stands still and the label is that of a still one.
+- Never while its job measures frames. Then, and when a player hangs, the picture stands still and the label is that of a still one.
 - A game from a shop beside the edge of the screen is filmed in the same way. It has no still pictures: until the first one comes its field is well with "No picture yet", and once it is closed the big picture closes, too. The moment a part of it is on the screen nobody films it any more.
 - One on a desktop of its own is not filmed: what draws through Vulkan, as Portal 2 does there, never gets into its window, and Windows hands out old memory instead, with what stood on the screen before. It shows the picture its agent puts down (`player.md`), a new one about every second, without a label, for that would blink; without one "No picture yet".
 - Studio's jobs have no window that could be filmed: their pictures are those that the jobs take.
