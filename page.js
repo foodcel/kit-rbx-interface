@@ -6,7 +6,9 @@ import { Day, dayFile, jobView, live, pause, respond } from "./board/core.ts";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s), many = (n, one, more = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : more}`;
 const sum = (l, f) => l.reduce((n, x) => n + f(x), 0), MINUTE = 60_000, HOUR = 60 * MINUTE;
-const clock = (t) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).toLowerCase(), hour = (h) => `${h % 12 || 12} ${h < 12 || h === 24 ? "am" : "pm"}`;
+let watchmaker = null; // kept: a new one for each row is slow. After a sleep a new one, he may wake up in another time zone
+document.addEventListener("visibilitychange", () => { watchmaker = null; });
+const clock = (t) => (watchmaker ??= new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" })).format(t).toLowerCase(), hour = (h) => `${h % 12 || 12} ${h < 12 || h === 24 ? "am" : "pm"}`;
 const span = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} min`; };
 /** How long a job runs, like a stopwatch: "0:43", "1:12". */
 const watch = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 3600 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : span(ms); };
@@ -45,16 +47,16 @@ async function measure(now) {
 let asking = false;
 async function names() {
   if (asking) return;
-  asking = true;
+  asking = true; let read = false;
   for (;;) {
     const now = Date.now(), busy = new Set([...l.running, ...player.running, ...l.waiting, ...l.asks].map((j) => j.chat)), id = [...busy, ...day.chats.keys(), ...(player.day?.chats.keys() ?? [])].find((c) => c.startsWith("thr_") && now - (chats.get(c)?.read ?? 0) > (busy.has(c) ? 2 : 30) * MINUTE);
     if (!id || document.hidden) break;
     const c = await ask("chat", { chat: id }).catch(() => null), had = chats.get(id);
     if (c?.project && !(c.project in known)) known = await ask("projects").catch(() => known);
-    chats.delete(id); chats.set(id, { title: c?.title || had?.title || "", game: known[c?.project] ?? had?.game ?? "", todos: c?.todos ?? had?.todos ?? [], read: now });
+    read = true; chats.delete(id); chats.set(id, { title: c?.title || had?.title || "", game: known[c?.project] ?? had?.game ?? "", todos: c?.todos ?? had?.todos ?? [], read: now });
     draw();
   }
-  kept("chats", [...chats].slice(-80));
+  if (read) kept("chats", [...chats].slice(-80));
   asking = false;
 }
 /** A running job's own steps and pictures: its text never changes, its folder does. */
