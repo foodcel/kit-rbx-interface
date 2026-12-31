@@ -1,5 +1,5 @@
 //! The iPhone's way in: this program serves its own page as a web app, behind a login, to this PC only.
-//! Tailscale's `serve` stands before it and brings https (phone.md). Off until the owner switches it on.
+//! Tailscale's `serve` stands before it and brings https (app/phone.md). Off until the owner switches it on.
 use crate::data;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -259,7 +259,7 @@ fn sha256(text: &str) -> Result<[u8; 32], String> {
 
 struct All {
     home: PathBuf,
-    /// The folder of the Roblox Player's tool (player.md): what the page calls `player/`.
+    /// The folder of the Roblox Player's tool (app/player.md): what the page calls `player/`.
     player: PathBuf,
     store: PathBuf,
     origin: String,
@@ -739,13 +739,92 @@ fn picture(home: &Path, name: &str, day: &str) -> Answer {
     }
     // Its first bytes and its size say the same as its name, or the phone gets nothing of it.
     let (mut file, mut out) = (File::open(file).map_err(say)?, vec![]);
+    let still = |f: &File| f.metadata().and_then(|m| Ok((m.len(), m.modified()?))).ok();
+    let was = still(&file);
     (&mut file).take(3).read_to_end(&mut out).map_err(say)?;
     let real = out == [0xff, 0xd8, 0xff] || out == *b"\x89PN";
     if !real || file.metadata().map_err(say)?.len() > 40 << 20 {
         return Err("no picture".into());
     }
-    file.take(40 << 20).read_to_end(&mut out).map_err(say)?;
-    Ok(base64(&out).into())
+    #[cfg(test)]
+    if let Some(write) = tests::MEANWHILE.take() {
+        write();
+    }
+    (&mut file).take(40 << 20).read_to_end(&mut out).map_err(say)?;
+    // Written anew meanwhile: it may be half the one and half the other. As it is, like one still being written.
+    let small = small(&out).filter(|s| s.len() < out.len() && was == still(&file));
+    Ok(base64(small.as_ref().unwrap_or(&out)).into())
+}
+
+/// A PNG as wide as the page draws it (`thumb` in page.js), as a JPEG. `None`: small already, not whole, or too much to unpack here; then the file goes as it is.
+#[cfg(windows)]
+fn small(file: &[u8]) -> Option<Vec<u8>> {
+    use windows::Win32::Graphics::Imaging::*;
+    use windows::Win32::System::Com::*;
+    const WIDE: u32 = 800;
+    // Still being written: Windows would paint the rest black, and the page would keep it. As it is, the page tries again.
+    // And only grey or colour, none of it marked as clear (tRNS): what one can see through would come white, the page draws it dark.
+    let mut names = file.windows(4).take_while(|w| w != b"IDAT");
+    if !file.ends_with(b"IEND\xae\x42\x60\x82")
+        || !matches!(file.get(25), Some(0 | 2))
+        || names.any(|w| w == b"tRNS")
+    {
+        return None;
+    }
+    let work = || -> windows::core::Result<Option<Vec<u8>>> {
+        unsafe {
+            let wic: IWICImagingFactory =
+                CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+            let from = wic.CreateStream()?;
+            from.InitializeFromMemory(file)?;
+            let how = WICDecodeMetadataCacheOnDemand;
+            let frame = wic.CreateDecoderFromStream(&from, std::ptr::null(), how)?.GetFrame(0)?;
+            let (mut w, mut h) = (0, 0);
+            frame.GetSize(&mut w, &mut h)?;
+            // A 4K screen has 8.3 million dots. A few bytes can promise a picture that fills the memory.
+            if w <= WIDE || w as u64 * h as u64 > 9_000_000 {
+                return Ok(None);
+            }
+            let (w, h) = (WIDE, ((h as u64 * WIDE as u64 / w as u64) as u32).max(1));
+            let plain = wic.CreateFormatConverter()?;
+            plain.Initialize(
+                &frame,
+                &GUID_WICPixelFormat24bppBGR,
+                WICBitmapDitherTypeNone,
+                None,
+                0.0,
+                WICBitmapPaletteTypeCustom,
+            )?;
+            let scaled = wic.CreateBitmapScaler()?;
+            scaled.Initialize(&plain, w, h, WICBitmapInterpolationModeFant)?;
+            let to = StructuredStorage::CreateStreamOnHGlobal(Default::default(), true)?;
+            let jpeg = wic.CreateEncoder(&GUID_ContainerFormatJpeg, std::ptr::null())?;
+            jpeg.Initialize(&to, WICBitmapEncoderNoCache)?;
+            let mut page = None;
+            jpeg.CreateNewFrame(&mut page, std::ptr::null_mut())?;
+            let page = page.ok_or(windows::Win32::Foundation::E_FAIL)?;
+            page.Initialize(None)?;
+            page.WriteSource(&scaled, std::ptr::null())?;
+            page.Commit()?;
+            jpeg.Commit()?;
+            let (mut long, mut got) = (0, 0);
+            to.Seek(0, STREAM_SEEK_END, Some(&mut long))?;
+            to.Seek(0, STREAM_SEEK_SET, None)?;
+            let mut out = vec![0; long as usize];
+            to.Read(out.as_mut_ptr().cast(), long as u32, Some(&mut got)).ok()?;
+            Ok((got as u64 == long).then_some(out))
+        }
+    };
+    unsafe {
+        CoInitializeEx(None, COINIT_MULTITHREADED).ok().ok()?;
+        let out = work().ok().flatten();
+        CoUninitialize();
+        out
+    }
+}
+#[cfg(not(windows))]
+fn small(_: &[u8]) -> Option<Vec<u8>> {
+    None
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -1345,6 +1424,108 @@ mod tests {
             let got = k.read(&c, json!({ "what": "chat", "chat": id }));
             assert_eq!(got["error"], "no chat's number", "{id}");
         }
+    }
+
+    /// A picture of stripes. `thin`: one bit for each dot, black.
+    #[cfg(windows)]
+    fn plain_png(w: u32, h: u32, thin: bool) -> Vec<u8> {
+        // PNG by hand: stored blocks need no packer, and Windows checks the sums.
+        let crc = |b: &[u8]| {
+            !b.iter().fold(!0u32, |c, b| {
+                (0..8).fold(c ^ u32::from(*b), |c, _| {
+                    if c & 1 == 1 { c >> 1 ^ 0xedb8_8320 } else { c >> 1 }
+                })
+            })
+        };
+        let chunk = |kind: &[u8], b: &[u8]| {
+            let all = [kind, b].concat();
+            [&(b.len() as u32).to_be_bytes()[..], &all, &crc(&all).to_be_bytes()].concat()
+        };
+        let head = [
+            &w.to_be_bytes()[..],
+            &h.to_be_bytes(),
+            if thin { &[1, 0, 0, 0, 0] } else { &[8, 2, 0, 0, 0] },
+        ]
+        .concat();
+        // Each row: no filter, then stripes, so that it is not tiny.
+        let stripe = |x: u32, y: u32| if thin { 0 } else { ((x / 40 + y / 9) * 37) as u8 };
+        let long = if thin { w.div_ceil(8) } else { w * 3 };
+        let rows: Vec<u8> = (0..h)
+            .flat_map(|y| std::iter::once(0).chain((0..long).map(move |x| stripe(x, y))))
+            .collect();
+        let (a, b) = rows.iter().fold((1u32, 0u32), |(a, b), d| {
+            let a = (a + u32::from(*d)) % 65521;
+            (a, (b + a) % 65521)
+        });
+        let mut z = vec![0x78, 1];
+        let last = rows.len().div_ceil(65535) - 1;
+        for (i, part) in rows.chunks(65535).enumerate() {
+            z.push(u8::from(i == last));
+            z.extend((part.len() as u16).to_le_bytes());
+            z.extend((!(part.len() as u16)).to_le_bytes());
+            z.extend(part);
+        }
+        z.extend((b << 16 | a).to_be_bytes());
+        [
+            &b"\x89PNG\r\n\x1a\n"[..],
+            &chunk(b"IHDR", &head),
+            &chunk(b"IDAT", &z),
+            &chunk(b"IEND", b""),
+        ]
+        .concat()
+    }
+    /// Red when the whole file goes to the phone again, or not 800 wide, or when one that is not whole, small or too big no longer comes as it is.
+    #[cfg(windows)]
+    #[test]
+    fn a_picture_comes_as_small_as_the_page_draws_it() {
+        let k = kit("small");
+        let c = k.sign_in();
+        let sent = |file: &[u8]| {
+            fs::write(k.home.join("jobs/7/after.png"), file).unwrap();
+            let got = k.read(&c, json!({ "what": "picture", "path": "jobs/7/after.png" }));
+            got["ok"].as_str().unwrap().to_owned()
+        };
+        let size = |file: &[u8]| {
+            let jpeg = small(file)?;
+            let at = jpeg.windows(5).position(|b| b == [0xff, 0xc0, 0, 17, 8])? + 5;
+            Some([1, 0].map(|i| u16::from_be_bytes([jpeg[at + 2 * i], jpeg[at + 2 * i + 1]])))
+        };
+        let big = plain_png(1920, 1080, false);
+        assert_eq!(size(&big), Some([800, 450]));
+        assert!(sent(&big) == base64(&small(&big).unwrap()));
+        assert_eq!(size(&plain_png(3840, 2160, true)), Some([800, 450]), "a 4K screen");
+        let mut seen_through = big.clone();
+        seen_through[25] = 6;
+        // After the head: a chunk of 6 bytes that marks black as clear, with its sum.
+        let clear = b"\0\0\0\x06tRNS\0\0\0\0\0\0\x6e\xa6\x07\x91";
+        let one_clear = [&big[..33], clear, &big[33..]].concat();
+        for (name, file) in [
+            ("800 wide", plain_png(800, 450, false)),
+            ("cut off at half its length", big[..big.len() / 2].to_vec()),
+            ("cut off in its head", big[..20].to_vec()),
+            ("more than 9 million dots", plain_png(4000, 2251, true)),
+            ("one can see through it", seen_through),
+            ("one colour is clear", one_clear),
+        ] {
+            assert!(sent(&file) == base64(&file), "{name}");
+        }
+    }
+    thread_local!(pub static MEANWHILE: std::cell::Cell<Option<Box<dyn FnOnce()>>> = const { std::cell::Cell::new(None) });
+    /// Red when a picture that another program writes anew while it is read is made smaller all the same.
+    #[cfg(windows)]
+    #[test]
+    fn a_picture_written_anew_while_it_is_read_goes_as_it_is() {
+        let k = kit("anew");
+        let (at, big) = (k.home.join("jobs/7/after.png"), plain_png(1920, 1080, false));
+        let ask = || picture(&k.home, "jobs/7/after.png", DAY).unwrap() == base64(&big);
+        fs::write(&at, &big).unwrap();
+        thread::sleep(Duration::from_millis(50)); // the clock of a file goes in steps
+        assert!(!ask(), "nobody writes: small");
+        // Just as long, and the other program still has it open.
+        let other = Arc::new(fs::OpenOptions::new().write(true).open(&at).unwrap());
+        let (open, new) = (other.clone(), big.clone());
+        MEANWHILE.set(Some(Box::new(move || (&*open).write_all(&new).unwrap())));
+        assert!(ask());
     }
 
     /// Beside kit's folder the player's: a job, a line, pictures of its own, and the same traps.
