@@ -541,5 +541,6 @@ const tick = () => (ticking ??= (async () => {
 })().catch((e) => { error = e.message; }).finally(() => { ticking = null; draw(); }));
 // Nobody looks at a hidden window: it rests, and reads everything again when it comes back.
 setInterval(() => { if (!document.hidden) tick(); }, 1000);
+addEventListener("news", tick); // the phone: what is new shows at once
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (l) draw(); tick(); } }); // drawn first: a question from before the sleep must not take a yes
 tick();

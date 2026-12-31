@@ -115,7 +115,7 @@ test("the phone's graph has no hole that the PC's own has not", async () => {
   store.load = JSON.stringify([point(130), point(1)]); let asked = 0;
   document.querySelector = (q) => (q === "meta[name=kit-phone]" ? { content: head.get() } : nothing); document.getElementById = () => null;
   const one = (q) => (q.what !== "hours" ? fetchOne(q) : asked++ ? { ok: Array.from({ length: 130 }, (_, i) => point(130 - i)) } : { error: "os error 32" }), fetchOne = async (q) => (await real(`${url}/ask`, { method: "POST", body: JSON.stringify(q), headers: { origin: url } })).json();
-  globalThis.fetch = async (_, o) => { const all = await Promise.all(JSON.parse(o.body).map(one)); return { ok: true, status: 200, headers: head, json: async () => all }; };
+  globalThis.fetch = async (to, o) => { if (to === "/wait") return JSON.parse(o.body) ? new Promise(() => {}) : { ok: true, status: 200, headers: head, json: async () => ({ mark: 1, set: {} }) }; const all = await Promise.all(JSON.parse(o.body).map(one)); return { ok: true, status: 200, headers: head, json: async () => all }; };
   await start("the phone"); const phone = globalThis.page; await phone.tick(); assert.equal(phone.samples().length, 2);
   await new Promise((r) => setTimeout(r, 300)); await phone.tick(); assert.equal(asked, 2); assert.ok(phone.samples().length >= 130);
 });

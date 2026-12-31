@@ -101,6 +101,7 @@ fn start_in(
         rules: (rules(&page)?, rules(CODE)?),
         https: origin.starts_with("https://"),
         stop: AtomicBool::new(false),
+        waits: Mutex::default(),
         busy: Mutex::new(0),
         free: Condvar::new(),
         store,
@@ -159,6 +160,7 @@ impl Drop for Phone {
 
 // ---- Who is signed in
 
+type Sent = (u64, HashMap<String, Value>);
 type Clock = Box<dyn Fn() -> i64 + Send + Sync>;
 struct Code {
     text: String,
@@ -271,6 +273,8 @@ struct All {
     wait: Duration,
     clock: Clock,
     stop: AtomicBool,
+    /// For each phone the number of its last question, which is also the mark of the answer, and what it has since then.
+    waits: Mutex<HashMap<u64, Sent>>,
     busy: Mutex<usize>,
     free: Condvar,
     who: Mutex<Who>,
@@ -484,6 +488,7 @@ impl All {
                 }
                 _ => no(400),
             },
+            (true, "/wait") => self.wait(phone, a.body.parse().unwrap_or(0)),
             // Without https the login travels readable: whoever listens in could publish.
             (true, "/once" | "/do") if !self.https => no(403),
             (true, "/once") => self.once(phone),
@@ -494,8 +499,70 @@ impl All {
             },
             _ => no(404),
         };
-        r.more += &format!("X-Now: {now} {day}\r\n");
+        let now = (self.clock)(); // a question has waited meanwhile
+        r.more += &format!("X-Now: {now} {}\r\n", self::day(now));
         r
+    }
+
+    /// What the page reads each second: only what this phone does not have, as soon as something is new, or after seven looks, 5 s. Not the last mark (a new page, a new program, an answer that was lost): everything, at once.
+    fn wait(&self, phone: u64, mark: u64) -> Reply {
+        let (mut waits, end) = (lock(&self.waits), Instant::now() + Duration::from_millis(4_900));
+        let (last, had) = waits.entry(phone).or_default();
+        had.retain(|_, _| mark == *last);
+        let mut rest = Duration::from_millis(if had.is_empty() { 0 } else { 700 });
+        *last = (*last + 1).max((self.clock)() as u64); // never one of the program before
+        let (mine, mut asks) = (*last, true);
+        drop(waits);
+        loop {
+            thread::sleep(rest); // a newer question sets this one free with the next look
+            let mut new = self.looks(asks);
+            let mut waits = lock(&self.waits);
+            let (last, had) = waits.entry(phone).or_default();
+            let known = lock(&self.who).phones.iter().any(|p| p.seen.id == phone);
+            if *last != mine || !known || self.stopped() {
+                return no(409);
+            }
+            new.retain(|key, a| had.get(key) != Some(a));
+            let left = end.saturating_duration_since(Instant::now());
+            // `still` tells what is new in now.json: it and the PC's numbers move all the time.
+            if left.is_zero() || new.keys().any(|k| !k.ends_with("now.json") && k != "pc") {
+                had.extend(new.clone());
+                new.retain(|key, _| !key.starts_with("still"));
+                return said(json!({ "mark": mine, "set": new }));
+            }
+            (asks, rest) = (!asks, left.min(Duration::from_millis(700)));
+        }
+    }
+    /// By what the page would ask for (host.js). `asks`: the questions of the jobs too.
+    fn looks(&self, asks: bool) -> HashMap<String, Value> {
+        let (now, homes, mut all) = ((self.clock)(), [&*self.home, &*self.player], HashMap::new());
+        let day = day(now);
+        let look = |all: &mut HashMap<_, _>, what: &str, path: String| {
+            let q = json!({ "what": what, "path": path, "from": 0, "most": 4_000_000 });
+            let a = told(read(homes, &self.store, &q, &day));
+            all.insert(format!("{what} {path}").trim_end().to_string(), a.clone());
+            a
+        };
+        for tool in ["", "player/"] {
+            let path = format!("{tool}now.json");
+            let (home, name) = whose(homes, &path);
+            let text = shown(home, name).and_then(|f| fs::read(f).map_err(say));
+            all.insert(format!("still {tool}"), still(text.as_deref().unwrap_or_default(), now));
+            all.insert(format!("read {path}"), told(text.map(|t| base64(&t).into())));
+            look(&mut all, "stat", format!("{tool}pause"));
+            let line = look(&mut all, "list", format!("{tool}line"));
+            // After the line: who has just left it has his answer in there.
+            look(&mut all, "stat", format!("{tool}days/{day}.jsonl"));
+            for job in line["ok"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                let job = format!("{tool}jobs/{job}");
+                if asks && look(&mut all, "read", format!("{job}/asks"))["ok"].is_string() {
+                    look(&mut all, "stat", format!("{job}/yes"));
+                    look(&mut all, "stat", format!("{job}/no"));
+                }
+            }
+        }
+        look(&mut all, "pc", String::new());
+        all
     }
 
     fn html(&self, page: String, rules: &str) -> Reply {
@@ -581,6 +648,23 @@ impl All {
         let o = who.once.swap_remove(i);
         o.phone == phone && within(o.until, MINUTE / 2, now)
     }
+}
+
+/// `now.json` without what moves all the time (a job that waits for memory says how much there is), and whether the hub still writes it.
+fn still(now_json: &[u8], now: i64) -> Value {
+    let mut v: Value = serde_json::from_slice(now_json).unwrap_or_default();
+    let fresh = v["at"].as_i64().is_some_and(|at| (now - at).abs() < 10_000);
+    let mut each = |list: &str, f: fn(&mut Value)| {
+        v.get_mut(list).and_then(Value::as_array_mut).into_iter().flatten().for_each(f);
+    };
+    each("studios", |s| drop(s.as_object_mut().map(|s| (s.remove("gb"), s.remove("cpu")))));
+    each("trouble", |t| drop(t.as_object_mut().map(|t| t.remove("since"))));
+    each("waiting", |w| {
+        if let Some(Value::String(why)) = w.get_mut("why") {
+            why.retain(|c| !c.is_ascii_digit() && c != '.');
+        }
+    });
+    json!([fresh, v["studios"], v["waiting"], v["trouble"]])
 }
 
 fn said(v: Value) -> Reply {
@@ -866,7 +950,7 @@ mod tests {
     /// The very bytes; an empty answer is a closed door.
     fn raw(port: u16, bytes: &[u8]) -> Option<Got> {
         let mut s = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).ok()?;
-        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(20))).unwrap(); // a question waits 4.9 s, longer on a full PC
         let _ = s.write_all(bytes);
         let mut out = vec![];
         let _ = s.read_to_end(&mut out);
@@ -1608,6 +1692,137 @@ mod tests {
         assert_eq!(*lock(&k.phone().all.busy), MOST);
         assert_eq!(k.get("/", "").status, 200);
         drop(quiet);
+    }
+
+    /// Red when the phone gets again what it has, when it does not get what is new, or when its mark is not looked at.
+    #[test]
+    fn a_question_waits_for_what_is_new_and_a_wrong_mark_brings_everything() {
+        let k = kit("news");
+        let c = k.sign_in();
+        let now = |at: i64, gb: f64, part: &str| {
+            let one = json!({ "job": 7, "gb": gb, "part": part });
+            let text = json!({ "at": at, "studios": [one] }).to_string();
+            fs::write(k.home.join("now.json"), text).unwrap();
+        };
+        let ask = |mark: u64| {
+            let begin = Instant::now();
+            let got = k.post("/wait", &c, "", json!(mark));
+            assert!(begin.elapsed() < Duration::from_millis(4_500), "it has waited to its end");
+            assert!(got.status == 200 && got.head.contains("Content-Length"));
+            let now = format!("X-Now: {} ", k.clock.load(SeqCst));
+            assert!(got.head.contains(&now), "a time from before it waited: {}", got.head);
+            let all = got.json();
+            let mut keys: Vec<_> = all["set"].as_object().unwrap().keys().cloned().collect();
+            keys.retain(|key| key != "pc" && !key.contains("player/"));
+            (all["mark"].as_u64().unwrap(), keys.join(", "))
+        };
+        let start = k.clock.load(SeqCst);
+        now(start, 1.0, "click");
+        let (mark, first) = ask(0);
+        for key in ["read now.json", "list line", "stat pause", "read jobs/7/asks"] {
+            assert!(first.contains(key), "{key} is not in {first}");
+        }
+        // Each of these is there before the question, so none waits.
+        now(start, 1.5, "shot");
+        let (mark, new) = ask(mark);
+        assert_eq!(new, "read now.json");
+        fs::write(k.home.join("pause"), "").unwrap();
+        now(start, 1.6, "shot");
+        let (mark, new) = ask(mark);
+        assert_eq!(new, "read now.json, stat pause", "what has moved comes along");
+        fs::write(k.home.join("jobs/7/yes"), "").unwrap();
+        let (mark, new) = ask(mark);
+        assert_eq!(new, "stat jobs/7/yes");
+        for odd in ["null", "0", "false", "\"\"", "", "[1", "{\"studios\":[null,0]}"] {
+            fs::write(k.home.join("now.json"), odd).unwrap();
+            let all = k.post("/wait", &c, "", json!(0)).json();
+            assert_eq!(all["set"]["read now.json"]["ok"], base64(odd.as_bytes()), "{odd}");
+        }
+        now(start, 1.6, "shot");
+        assert_eq!(ask(mark).1, ask(0).1, "an old mark brings everything");
+        // The hub is silent for 10 s: that is new, though its file is not.
+        let (mark, _) = ask(0);
+        thread::scope(|s| {
+            s.spawn(|| {
+                thread::sleep(Duration::from_millis(300));
+                k.later(10_001);
+            });
+            assert_eq!(ask(mark).1, "");
+        });
+    }
+
+    /// Red when a number that moves by itself ends the wait: most of the time some job waits for memory.
+    #[test]
+    fn numbers_that_only_move_do_not_end_the_wait() {
+        let k = kit("moves");
+        let (c, at) = (k.sign_in(), k.clock.load(SeqCst));
+        let now = |i: u64, why: &str| {
+            let text = json!({ "at": at, "studios": [{ "job": 7, "gb": i, "cpu": i }], "trouble": [{ "say": "x", "since": i }],
+                "waiting": [{ "job": 8, "why": format!("{why} {}.{} GB, 2 to give", i / 10, i % 10) }] });
+            // Never half a file: that would be news.
+            fs::write(k.home.join("part"), text.to_string()).unwrap();
+            let put = |_| {
+                let done = fs::rename(k.home.join("part"), k.home.join("now.json")).is_ok();
+                thread::sleep(Duration::from_millis(if done { 0 } else { 10 }));
+                done
+            };
+            assert!((0..500).any(put));
+        };
+        let ask = |mark: &Value| k.post("/wait", &c, "", mark.clone()).json();
+        let over = AtomicBool::new(false);
+        now(0, "needs");
+        thread::scope(|s| {
+            s.spawn(|| {
+                // It ends by itself too: a question that fails never sets `over`.
+                for i in (1..150).take_while(|_| !over.load(SeqCst)) {
+                    now(i, "needs");
+                    thread::sleep(Duration::from_millis(200));
+                }
+            });
+            // A file that another program holds for a moment is news as well: one whole wait of three is enough.
+            let whole = (0..3).any(|_| {
+                let (first, begin) = (ask(&json!(0)), Instant::now());
+                let next = ask(&first["mark"]);
+                next["set"]["read now.json"]["ok"].is_string()
+                    && begin.elapsed() > Duration::from_millis(4_500)
+            });
+            over.store(true, SeqCst);
+            assert!(whole, "a number ended the wait");
+        });
+        now(1, "needs");
+        let first = ask(&json!(0));
+        now(1, "waits for");
+        let begin = Instant::now();
+        ask(&first["mark"]);
+        assert!(begin.elapsed() < Duration::from_millis(4_500), "another reason is news");
+    }
+
+    /// Red when an older question of the same phone keeps its place, or when one holds up the end or outlives its login.
+    #[test]
+    fn a_newer_question_sets_the_older_one_free() {
+        let mut k = kit("free");
+        let c = k.sign_in();
+        k.post("/wait", "", "", json!(0)).nothing(401);
+        let head = format!("Host: pc.tail.ts.net\r\nOrigin: {PC}\r\nCookie: {c}\r\n");
+        let port = k.port;
+        let open = |mark: u64| {
+            let body = mark.to_string();
+            let long = format!("Content-Length: {}\r\n", body.len());
+            let q = format!("POST /wait HTTP/1.1\r\n{long}{head}\r\n{body}");
+            let waits = thread::spawn(move || raw(port, q.as_bytes()).map_or(0, |got| got.status));
+            thread::sleep(Duration::from_millis(150));
+            waits
+        };
+        let mark = || k.post("/wait", &c, "", json!(0)).json()["mark"].as_u64().unwrap();
+        let older = open(mark());
+        assert!(!older.is_finished(), "nothing is new: it waits");
+        let mark = mark();
+        assert_eq!(older.join().unwrap(), 409);
+        let last = open(mark);
+        k.phone().forget(k.phone().phones()[0].id).unwrap();
+        assert_eq!(last.join().unwrap(), 409);
+        k.phone = None;
+        assert!(raw(port, b"GET / HTTP/1.1\r\n\r\n").is_none());
     }
 
     #[test]
